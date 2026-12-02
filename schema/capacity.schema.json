@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "llm-bench capacity report",
+  "description": "Schema v1. Readers MUST ignore unknown fields and MUST reject a different major schemaVersion. Units: bytes, milliseconds, tokens per second.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "tool",
+    "machine",
+    "runtime",
+    "results",
+    "recommendations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "description": "Semver. This schema only accepts major 1.",
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "generatedAt": {
+      "description": "UTC timestamp, RFC 3339.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "machine": {
+      "type": "object",
+      "required": [
+        "id",
+        "os",
+        "cpu",
+        "memory",
+        "gpu"
+      ],
+      "properties": {
+        "id": {
+          "description": "First 16 hex chars of sha256 of a machine identifier. Never the hostname.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "os": {
+          "description": "e.g. 'Windows 11 10.0.26200'.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cpu": {
+          "type": "object",
+          "required": [
+            "model",
+            "physicalCores",
+            "logicalCores"
+          ],
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "physicalCores": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "logicalCores": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxMhz": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "flags": {
+              "description": "Relevant instruction-set flags, e.g. avx2, avx512f.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "memory": {
+          "type": "object",
+          "required": [
+            "totalBytes",
+            "availableBytes"
+          ],
+          "properties": {
+            "totalBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "availableBytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "gpu": {
+          "description": "Empty array when no GPU or driver is available.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "vramTotalBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "vramFreeBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "driver": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "backend"
+      ],
+      "properties": {
+        "name": {
+          "description": "e.g. llama.cpp, onnxruntime.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "backend": {
+          "description": "e.g. cpu, cuda, vulkan, metal.",
+          "type": "string",
+          "minLength": 1
+        },
+        "params": {
+          "description": "Run parameters used for the measurements. Unknown keys allowed.",
+          "type": "object",
+          "properties": {
+            "threads": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "nCtx": {
+              "description": "Context size in tokens.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "nGpuLayers": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/result"
+      }
+    },
+    "recommendations": {
+      "description": "Computed by llm-bench from the measurements. Context-management thresholds are deliberately not part of this schema.",
+      "type": "object",
+      "required": [
+        "parallelAgents",
+        "models",
+        "notes"
+      ],
+      "properties": {
+        "parallelAgents": {
+          "type": "object",
+          "required": [
+            "safe",
+            "max",
+            "availableRamBytes",
+            "agentRssBytes",
+            "basis"
+          ],
+          "properties": {
+            "safe": {
+              "description": "Conservative number of concurrent agent processes.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "max": {
+              "description": "Upper bound before swapping/OOM risk.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "basis": {
+              "description": "Human-readable explanation of how safe/max were computed.",
+              "type": "string",
+              "minLength": 1
+            },
+            "availableRamBytes": {
+              "description": "RAM available when the estimate was computed (bytes).",
+              "type": "integer",
+              "minimum": 0
+            },
+            "agentRssBytes": {
+              "description": "Sampled RSS of one agent process (bytes), the per-agent cost used in the estimate.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "model",
+              "quant",
+              "reason"
+            ],
+            "properties": {
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "quant": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": [
+        "model",
+        "quant",
+        "fileSizeBytes",
+        "params",
+        "status"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quant": {
+          "description": "e.g. Q4_K_M, Q8_0, fp16.",
+          "type": "string",
+          "minLength": 1
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "params": {
+          "description": "Parameter count (absolute number).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "error",
+            "skipped",
+            "oom"
+          ]
+        },
+        "error": {
+          "description": "Message when status is error or oom.",
+          "type": "string"
+        },
+        "metrics": {
+          "type": "object",
+          "required": [
+            "promptTokensPerSec",
+            "genTokensPerSec",
+            "ttftMs",
+            "peakRssBytes",
+            "loadTimeMs",
+            "latencyMs"
+          ],
+          "properties": {
+            "promptTokensPerSec": {
+              "type": "number",
+              "minimum": 0
+            },
+            "genTokensPerSec": {
+              "type": "number",
+              "minimum": 0
+            },
+            "ttftMs": {
+              "description": "Time to first token.",
+              "type": "number",
+              "minimum": 0
+            },
+            "peakRssBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "loadTimeMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "latencyMs": {
+              "type": "object",
+              "required": [
+                "p50",
+                "p95"
+              ],
+              "properties": {
+                "p50": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "p95": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ok"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "metrics"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "error",
+                  "oom"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

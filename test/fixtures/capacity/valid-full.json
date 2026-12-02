@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-02T08:30:00Z",
+  "tool": {
+    "name": "llm-bench",
+    "version": "0.1.0"
+  },
+  "machine": {
+    "id": "a1b2c3d4e5f60718",
+    "os": "Windows 11 10.0.26200",
+    "cpu": {
+      "model": "AMD Ryzen 7 5800X",
+      "physicalCores": 8,
+      "logicalCores": 16,
+      "maxMhz": 4700,
+      "flags": [
+        "avx2",
+        "fma"
+      ]
+    },
+    "memory": {
+      "totalBytes": 34359738368,
+      "availableBytes": 21474836480
+    },
+    "gpu": [
+      {
+        "name": "NVIDIA GeForce RTX 3060",
+        "vramTotalBytes": 12884901888,
+        "vramFreeBytes": 11811160064,
+        "driver": "552.44"
+      }
+    ]
+  },
+  "runtime": {
+    "name": "llama.cpp",
+    "version": "b4000",
+    "backend": "cuda",
+    "params": {
+      "threads": 8,
+      "nCtx": 4096,
+      "nGpuLayers": 99
+    }
+  },
+  "results": [
+    {
+      "model": "qwen2.5-coder-7b-instruct",
+      "quant": "Q4_K_M",
+      "fileSizeBytes": 4683073184,
+      "params": 7615616512,
+      "status": "ok",
+      "metrics": {
+        "promptTokensPerSec": 812.4,
+        "genTokensPerSec": 48.7,
+        "ttftMs": 310.5,
+        "peakRssBytes": 5368709120,
+        "loadTimeMs": 2150.0,
+        "latencyMs": {
+          "p50": 2400.0,
+          "p95": 3100.0
+        }
+      }
+    },
+    {
+      "model": "llama-3.1-70b-instruct",
+      "quant": "Q4_K_M",
+      "fileSizeBytes": 42520395776,
+      "params": 70553706496,
+      "status": "oom",
+      "error": "not enough memory to load model"
+    }
+  ],
+  "recommendations": {
+    "parallelAgents": {
+      "safe": 4,
+      "max": 6,
+      "basis": "21.5 GB available RAM; sampled agent process RSS ~350 MB (median of 5 samples); 30% headroom reserved",
+      "availableRamBytes": 21474836480,
+      "agentRssBytes": 367001600
+    },
+    "models": [
+      {
+        "model": "qwen2.5-coder-7b-instruct",
+        "quant": "Q4_K_M",
+        "reason": "48.7 tokens/s, fits in VRAM"
+      }
+    ],
+    "notes": [
+      "llama-3.1-70b-instruct exceeds available memory"
+    ]
+  }
+}
