@@ -10,7 +10,7 @@ MCP server (stdio) cho AI agent làm việc với monorepo `workspaces`: liệt 
 | `sync_status` | không | - | Git trực tiếp (branch, ahead/behind, dirty, pointer lệch). `devctl.ps1` chỉ phụ |
 | `run_tests` | chạy | `project`, `filter?` | Không nhận args tự do |
 | `bump_pointer` | ghi | `path`, `confirm=false` | false: chỉ trả diff dự kiến; true: chỉ `git add <path>`; không commit/fetch/push |
-| `get_capacity` | không | - | Đọc `capacity.json`; chưa validate schema (TODO, chờ llm-bench) |
+| `get_capacity` | không | - | Đọc `capacity.json`, validate ajv theo schema v1 (llm-bench 307dccb), trả `recommendations`; lỗi có cấu trúc `{ok:false,error:{code,message,details?}}` |
 
 Không có tool sync ghi.
 
@@ -29,5 +29,8 @@ Không có tool sync ghi.
 ## Kiểm thử
 vitest; repo git tạm, không chạm repo thật. Tiêu chí: không chạy được `git push`; ngoài allowlist bị từ chối; path escape bị từ chối; `bump_pointer` không confirm => `git status` không đổi; server stdio liệt kê đúng 5 tool.
 
-## Điểm mở
-- `get_capacity`: cắm validator tại `validateCapacity` (src/tools/get-capacity.ts) khi schema llm-bench được duyệt.
+## get_capacity
+File: `LLM_BENCH_CAPACITY` hoặc `~/.llm-bench/capacity.json` (agent không truyền đường dẫn). Chấp nhận mọi `1.x.y`, từ chối major khác (`UNSUPPORTED_VERSION`), bỏ qua trường lạ. Mã lỗi: `NOT_FOUND`, `UNREADABLE`, `INVALID_JSON`, `UNSUPPORTED_VERSION`, `SCHEMA_INVALID`. Schema ở `schema/capacity.schema.json` (bản sao nguyên văn từ llm-bench 307dccb; fixture test ở `test/fixtures/capacity`).
+
+## Windows
+`pnpm` là shim `.cmd` nên chạy qua `cmd.exe /d /c pnpm.cmd`; filter pnpm giới hạn `[w.:/\-]`.
