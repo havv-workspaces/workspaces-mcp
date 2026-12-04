@@ -34,3 +34,21 @@ File: `LLM_BENCH_CAPACITY` hoặc `~/.llm-bench/capacity.json` (agent không tru
 
 ## Windows
 `pnpm` là shim `.cmd` nên chạy qua `cmd.exe /d /c pnpm.cmd`; filter pnpm giới hạn `[w.:/\-]`.
+
+## Hiệu năng list_submodules / sync_status
+Trước: `git submodule status` (~1,2 s) + 4 lệnh git tuần tự mỗi submodule. Sau:
+- Root: 1 lệnh `git ls-files --stage -- <paths>` lấy sha ghi ở root và trạng thái xung đột (stage khác 0).
+- Trạng thái suy ra như cờ cũ: `-` không có `.git` trong thư mục submodule (hoặc không có gitlink), `U` xung đột (sha trả về 40 số 0 như git), `+` HEAD khác sha root, ` ` khớp.
+- `list_submodules`: `git rev-parse HEAD` mỗi submodule. `sync_status`: một lệnh `git status --porcelain=v2 --branch` mỗi submodule (branch.head/oid/upstream/ab + có dòng thay đổi => dirty; detached => `HEAD`, như `rev-parse --abbrev-ref`).
+- Chạy song song tối đa `GIT_CONCURRENCY = 6` (src/pool.ts), kết quả giữ thứ tự `.gitmodules`; vẫn `GIT_OPTIONAL_LOCKS=0`, không fetch.
+- Allowlist: thêm đúng cờ `status --porcelain=v2`; `ls-files` chỉ `--stage|-s` và `-- <path>`.
+- Hình dạng JSON không đổi; test so sánh với bản cũ (`test/legacy.ts`) trên nhiều tình huống.
+
+Đo trên workspace thật (14 submodule), qua stdio MCP, 5 lần, median (ms):
+
+| Tool | Trước | Sau | Mục tiêu |
+|---|---|---|---|
+| list_submodules | 1276 | 126 | < ~300 |
+| sync_status | 2763 | 135 | < ~800 |
+
+Hash SHA-1 của JSON trả về trước/sau giống hệt nhau (67263b7b, 5281c076).

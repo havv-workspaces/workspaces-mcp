@@ -3,6 +3,8 @@ import { initRepo, tmpDir } from "./helpers.js";
 import { assertAllowed, runAllowed } from "../src/exec.js";
 
 const ok: [string, string[]][] = [
+  ["git", ["status", "--porcelain=v2", "--branch"]],
+  ["git", ["ls-files", "--stage", "--", "go/apps/svc", "dotnet/apps/api"]],
   ["git", ["status", "--porcelain=v1", "-b"]],
   ["git", ["submodule", "status"]],
   ["git", ["rev-parse", "--abbrev-ref", "HEAD"]],
@@ -16,6 +18,19 @@ const ok: [string, string[]][] = [
   ["pytest", ["-q", "-k", "foo and not bar"]],
 ];
 const bad: [string, string[]][] = [
+  ["git", ["status", "--porcelain=v3"]],
+  ["git", ["status", "--porcelain=v2", "--ignored"]],
+  ["git", ["status", "--porcelain=v2", "--branch", "-z"]],
+  ["git", ["status", "--porcelain=v2", "--ignore-submodules=none"]],
+  ["git", ["status", "--porcelain=v2", "--no-optional-locks"]],
+  ["git", ["status", "--porcelain=v2", "/etc"]],
+  ["git", ["ls-files", "--others"]],
+  ["git", ["ls-files", "-o", "--exclude-standard"]],
+  ["git", ["ls-files", "--exclude-from=x"]],
+  ["git", ["ls-files", "--with-tree=HEAD"]],
+  ["git", ["ls-files", "--stage", "go/apps/svc"]],
+  ["git", ["-C", "x", "status", "--porcelain=v2"]],
+  ["git", ["--no-pager", "ls-files", "--stage"]],
   ["git", ["push"]],
   ["git", ["push", "origin", "main"]],
   ["git", ["-c", "core.sshCommand=evil", "status"]],

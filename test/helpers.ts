@@ -37,3 +37,24 @@ export function makeWorkspace(): { root: string; subs: string[] } {
   git(root, "commit", "-q", "-m", "add subs");
   return { root, subs };
 }
+
+export function gitInput(cwd: string, input: string, ...args: string[]): string {
+  return execFileSync("git", args, { cwd, input, encoding: "utf8" });
+}
+
+/** Temp root repo with `n` submodules `mods/m0..m{n-1}`. */
+export function makeWorkspaceN(n: number): { root: string; subs: string[] } {
+  const base = tmpDir();
+  const root = path.join(base, "root");
+  initRepo(root, "README.md");
+  const subs: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const s = `mods/m${i}`;
+    const remote = path.join(base, "remotes", `m${i}`);
+    initRepo(remote);
+    git(root, "submodule", "add", "-q", remote, s);
+    subs.push(s);
+  }
+  git(root, "commit", "-q", "-m", "add subs");
+  return { root, subs };
+}

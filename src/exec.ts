@@ -29,7 +29,7 @@ const REF = /^[\w.\/@{}^~:-]+$/;
 const SAFE_PATH = /^[^\0\n\r]+$/;
 
 const GIT: Record<string, Rule> = {
-  status: { flags: ["--porcelain", "--porcelain=v1", "--short", "-s", "-b", "--branch", "-uno", "--untracked-files=no", "--no-renames"] },
+  status: { flags: ["--porcelain", "--porcelain=v1", "--porcelain=v2", "--short", "-s", "-b", "--branch", "-uno", "--untracked-files=no", "--no-renames"] },
   "rev-parse": { flags: ["--abbrev-ref", "--show-toplevel", "--git-dir", "--short", "--verify", "--is-inside-work-tree"], positionals: REF, maxPositionals: 2 },
   "rev-list": { flags: ["--left-right", "--count"], positionals: REF, maxPositionals: 2 },
   diff: {
