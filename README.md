@@ -2,6 +2,11 @@
 
 MCP server (stdio) cho workflow monorepo `workspaces`: liệt kê submodule, xem trạng thái đồng bộ, chạy test từng dự án, chuẩn bị bump con trỏ, đọc capacity máy. Không có tool nào chạy `git push`. Thiết kế chi tiết: [docs/design.md](docs/design.md).
 
+## Trạng thái
+
+- Đã có: 5 tool, server stdio, 86 test (offline, dùng repo git tạm, không chạm repo thật). Các test chứng minh: không đường nào chạy được `git push`, lệnh ngoài allowlist bị từ chối, đường dẫn thoát root và symlink bị từ chối, `bump_pointer` không `confirm` thì `git status` không đổi.
+- **Chưa kiểm chứng**: chưa đăng ký và dùng thử trong Claude Code thật; `run_tests` mới được test bằng runner giả, chưa chạy `dotnet`/`go`/`pnpm`/`pytest` thật; đường `pnpm.cmd` qua `cmd.exe` trên Windows chưa thử thật.
+
 ## Tool (v0.1)
 
 | Tool | Loại | Ghi chú |
@@ -21,6 +26,8 @@ corepack pnpm test       # build + vitest
 corepack pnpm typecheck
 ```
 
+Yêu cầu Node >= 20. `corepack` đi kèm Node nên không cần cài `pnpm` riêng (hoặc `npm i -g pnpm`). Repo nằm trong workspace `node/` (`pnpm-workspace.yaml` khai `apps/*`): `pnpm install` chạy ở đây sẽ cài cho cả workspace và ghi lockfile ở `node/`. Muốn lockfile riêng trong repo như agentdeck và qa-skills thì thêm `--ignore-workspace`. Lệnh trên chạy được trên Windows, macOS và Linux (chỉ đường `pnpm.cmd` là riêng của Windows), nhưng mới thử trên Windows.
+
 ## Biến môi trường
 
 - `WORKSPACES_ROOT`: root workspace. Nếu thiếu, dò ngược từ cwd tới thư mục có `.gitmodules`.
@@ -28,11 +35,17 @@ corepack pnpm typecheck
 
 ## Đăng ký MCP (Claude Code)
 
+Build trước (`corepack pnpm build` ra `dist/`), rồi:
+
 ```
+# Windows (đường dẫn dùng dấu / cũng được)
 claude mcp add workspaces -e WORKSPACES_ROOT=D:/Workspaces -- node D:/Workspaces/node/apps/workspaces-mcp/dist/index.js
+
+# macOS / Linux
+claude mcp add workspaces -e WORKSPACES_ROOT=$HOME/workspaces -- node $HOME/workspaces/node/apps/workspaces-mcp/dist/index.js
 ```
 
-Hoặc `.mcp.json`:
+Kiểm tra: `claude mcp list`. Hoặc `.mcp.json`:
 
 ```json
 {
