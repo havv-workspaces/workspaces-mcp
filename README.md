@@ -1,74 +1,89 @@
 # workspaces-mcp
 
-MCP server (stdio) cho workflow monorepo `workspaces`: liệt kê submodule, xem trạng thái đồng bộ, chạy test từng dự án, chuẩn bị bump con trỏ, đọc capacity máy. Không có tool nào chạy `git push`. Thiết kế chi tiết: [docs/design.md](docs/design.md).
+[Tiếng Việt](README.vi.md) · MIT licensed · version 0.1.x (early)
 
-## Trạng thái
+An [MCP](https://modelcontextprotocol.io) server (stdio) for a multi-repo ("monorepo of submodules") workflow: list submodules, check sync status, run a project's tests, prepare a submodule pointer bump, and read machine capacity. **No tool can run `git push`.** Design notes: [docs/design.md](docs/design.md).
 
-- Đã có: 5 tool, server stdio, 86 test (offline, dùng repo git tạm, không chạm repo thật). Các test chứng minh: không đường nào chạy được `git push`, lệnh ngoài allowlist bị từ chối, đường dẫn thoát root và symlink bị từ chối, `bump_pointer` không `confirm` thì `git status` không đổi.
-- **Chưa kiểm chứng**: chưa đăng ký và dùng thử trong Claude Code thật; `run_tests` mới được test bằng runner giả, chưa chạy `dotnet`/`go`/`pnpm`/`pytest` thật; đường `pnpm.cmd` qua `cmd.exe` trên Windows chưa thử thật.
+> Not affiliated with or endorsed by Anthropic. Status: early (0.1.x), tested on Windows only. See [Not yet verified](#not-yet-verified).
 
-## Tool (v0.1)
+## Tools
 
-| Tool | Loại | Ghi chú |
+| Tool | Kind | Notes |
 |---|---|---|
-| `list_submodules` | đọc | `.gitmodules` + `git submodule status` |
-| `sync_status` | đọc | branch, dirty, ahead/behind upstream (không fetch), lệch con trỏ |
-| `run_tests` | chạy | `project` (đường dẫn submodule) + `filter?` đơn giản; lệnh cố định theo runner |
-| `bump_pointer` | ghi | mặc định chỉ trả diff dự kiến; `confirm=true` chỉ `git add -- <path>` (không commit/fetch/push) |
-| `get_capacity` | đọc | đọc + validate `capacity.json` (schema v1, ajv) và trả `recommendations` |
+| `list_submodules` | read | `.gitmodules` + `git submodule status` |
+| `sync_status` | read | branch, dirty, ahead/behind upstream (no fetch), pointer drift |
+| `run_tests` | run | `project` (submodule path) + an optional simple `filter`; the command is fixed per runner |
+| `bump_pointer` | write | dry-run by default (returns the expected diff); `confirm=true` only runs `git add -- <path>` (never commit, fetch or push) |
+| `get_capacity` | read | reads and validates a `capacity.json` (schema v1, ajv) written by [llm-bench](https://github.com/havv-workspaces/llm-bench) and returns its `recommendations` |
 
-## Cài đặt và build
+## Security
+
+- No tool runs `git push`, `git commit` or `git fetch`; the allowlist rejects them.
+- `bump_pointer` only stages: without `confirm=true` it returns the planned diff and changes nothing; with `confirm=true` it runs `git add -- <path>` and nothing else.
+- `shell:false`; external commands go through an allowlist of command + subcommand + flags (it blocks `git -c`, `--exec`, `pnpm exec/dlx`, `push`, ...).
+- Every project path must stay inside the workspace root, also after resolving symlinks/junctions.
+- Test runs have a timeout and an output size cap.
+- On Windows `pnpm` runs through `cmd.exe /d /c pnpm.cmd` with strictly charset-checked arguments (a filter has no spaces or special characters).
+- The offline test suite uses temporary git repos and never touches a real repo. It checks that no code path can run `git push`, that commands outside the allowlist are rejected, that paths escaping the root and symlinks are refused, and that `bump_pointer` without `confirm` leaves `git status` unchanged.
+
+## Install and build
+
+Requires Node >= 20 (`corepack` ships with Node, so no separate `pnpm` is needed). The server speaks MCP over stdio (`node dist/index.js`); it logs only to stderr.
 
 ```
-corepack pnpm install
+corepack pnpm install --ignore-workspace
 corepack pnpm build      # -> dist/
 corepack pnpm test       # build + vitest
 corepack pnpm typecheck
 ```
 
-Yêu cầu Node >= 20. `corepack` đi kèm Node nên không cần cài `pnpm` riêng (hoặc `npm i -g pnpm`). Repo nằm trong workspace `node/` (`pnpm-workspace.yaml` khai `apps/*`): `pnpm install` chạy ở đây sẽ cài cho cả workspace và ghi lockfile ở `node/`. Muốn lockfile riêng trong repo như agentdeck và qa-skills thì thêm `--ignore-workspace`. Lệnh trên chạy được trên Windows, macOS và Linux (chỉ đường `pnpm.cmd` là riêng của Windows), nhưng mới thử trên Windows.
+The commands work on Windows, macOS and Linux (only the `pnpm.cmd` path is Windows-specific) but have only been run on Windows.
 
-## Biến môi trường
+## Environment variables
 
-- `WORKSPACES_ROOT`: root workspace. Nếu thiếu, dò ngược từ cwd tới thư mục có `.gitmodules`.
-- `LLM_BENCH_CAPACITY`: đường dẫn `capacity.json` (mặc định `~/.llm-bench/capacity.json`).
+- `WORKSPACES_ROOT`: the workspace root. If unset, the server walks up from the current directory to a folder that has `.gitmodules`.
+- `LLM_BENCH_CAPACITY`: path of `capacity.json` (default `~/.llm-bench/capacity.json`).
 
-## Đăng ký MCP (Claude Code)
+## Register with Claude Code
 
-Build trước (`corepack pnpm build` ra `dist/`), rồi:
+Build first (`corepack pnpm build` writes `dist/`), then:
 
 ```
-# Windows (đường dẫn dùng dấu / cũng được)
-claude mcp add workspaces -e WORKSPACES_ROOT=D:/Workspaces -- node D:/Workspaces/node/apps/workspaces-mcp/dist/index.js
-
-# macOS / Linux
-claude mcp add workspaces -e WORKSPACES_ROOT=$HOME/workspaces -- node $HOME/workspaces/node/apps/workspaces-mcp/dist/index.js
+claude mcp add workspaces -e WORKSPACES_ROOT=<path-to-your-workspace> -- node <path-to>/workspaces-mcp/dist/index.js
 ```
 
-Kiểm tra: `claude mcp list`. Hoặc `.mcp.json`:
+Check with `claude mcp list`. Or in `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "workspaces": {
       "command": "node",
-      "args": ["D:/Workspaces/node/apps/workspaces-mcp/dist/index.js"],
-      "env": { "WORKSPACES_ROOT": "D:/Workspaces" }
+      "args": ["<path-to>/workspaces-mcp/dist/index.js"],
+      "env": { "WORKSPACES_ROOT": "<path-to-your-workspace>" }
     }
   }
 }
 ```
 
-## Bảo mật
+## Not yet verified
 
-- `shell:false`; allowlist theo lệnh + subcommand + cờ (chặn `git -c`, `--exec`, `pnpm exec/dlx`, `push`...).
-- Đường dẫn phải nằm trong root (kể cả sau khi resolve symlink/junction).
-- Trên Windows `pnpm` chạy qua `cmd.exe /d /c pnpm.cmd` với tham số đã kiểm charset chặt (filter không chứa khoảng trắng/ký tự đặc biệt).
+The tool surface is covered by an offline test suite, not by a real MCP client.
 
-## Phát triển
+- It has not been registered and used in a real Claude Code session yet.
+- `run_tests` is only exercised with a stub runner; it has not run real `dotnet`, `go`, `pnpm` or `pytest` runs.
+- The `pnpm.cmd` path through `cmd.exe` on Windows has not been tried for real.
+- Only Windows has been used; macOS and Linux are untested.
+- The release workflows have not run yet.
 
-- Test tạo repo git tạm qua `tmpDir()` (`test/helpers.ts`); `test/setup.ts` tự xoá các thư mục `wsmcp-*` do chính lần chạy tạo và làm suite FAIL nếu còn sót. Không tạo thư mục tạm bằng `mkdtemp` trực tiếp trong test.
+## Development
 
-## Giấy phép
+Tests create temporary git repos through `tmpDir()` (`test/helpers.ts`); `test/setup.ts` removes the `wsmcp-*` directories a run created and fails the suite if any is left. Do not create temp directories with `mkdtemp` directly in tests.
 
-Chỉ dùng cá nhân, bảo lưu mọi quyền (xem LICENSE).
+## Releases
+
+`.github/workflows/version-bump.yml` bumps the patch version on `dev` once per release cycle; `.github/workflows/release.yml` publishes a GitHub Release once a day when the version on `main` has no tag yet.
+
+## License
+
+[MIT](LICENSE) © 2026 Vu Van Ha

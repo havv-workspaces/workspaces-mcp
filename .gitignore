@@ -7,3 +7,6 @@ coverage/
 .env.*
 !.env.example
 .gitnexus/
+
+# local Claude Code settings (never publish)
+.claude/
