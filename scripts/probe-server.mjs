@@ -1,4 +1,4 @@
-// Calls any stdio MCP server binary through the TypeScript SDK client: tools/list, N x ping, and RSS of the server.
+// Calls any stdio MCP server binary through the TypeScript SDK client: tools/list, N x PROBE_TOOL, and RSS of the server.
 // Usage: node scripts/probe-server.mjs <command> [args...]   (env PROBE_CALLS, default 200)
 import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -7,6 +7,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 const [command, ...args] = process.argv.slice(2);
 if (!command) throw new Error("usage: node scripts/probe-server.mjs <command> [args...]");
 const calls = Number(process.env.PROBE_CALLS ?? 200);
+const tool = process.env.PROBE_TOOL ?? "list_submodules"; // the tool to call repeatedly
 
 const rssMB = (pid) => {
   if (process.platform === "win32") {
@@ -29,7 +30,8 @@ console.log("rss after connect (MB):", rssMB(pid));
 const lat = [];
 for (let i = 0; i < calls; i++) {
   const s = process.hrtime.bigint();
-  await client.callTool({ name: tools[0].name, arguments: {} });
+  const r = await client.callTool({ name: tool, arguments: {} });
+  if (r.isError) throw new Error(`${tool} returned an error: ${JSON.stringify(r.content).slice(0, 300)}`);
   lat.push(Number(process.hrtime.bigint() - s) / 1e6);
 }
 lat.sort((a, b) => a - b);

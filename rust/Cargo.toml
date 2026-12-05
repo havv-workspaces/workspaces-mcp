@@ -18,6 +18,8 @@ panic = "abort"
 opt-level = "z"
 
 [dependencies]
+futures-util = "0.3.34"
+jsonschema = { version = "0.64.1", default-features = false }
 regex = "1.13.2"
 rmcp = { version = "3.12.1", features = ["server", "transport-io"] }
 schemars = "1.2.3"
