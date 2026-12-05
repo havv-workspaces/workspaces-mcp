@@ -14,3 +14,4 @@ docs/superpowers/
 # machine-local agent instructions
 AGENTS.md
 CLAUDE.md
+rust/target/

@@ -1,0 +1,32 @@
+[package]
+name = "workspaces-mcp"
+version = "0.1.0"
+edition = "2021"
+description = "MCP server for the workspaces monorepo workflow (Rust port)"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "workspaces-mcp"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"
+opt-level = "z"
+
+[dependencies]
+regex = "1.13.2"
+rmcp = { version = "3.12.1", features = ["server", "transport-io"] }
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std", "process", "time", "io-util"] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
+
+[dev-dependencies]
+tempfile = "3.27.0"
