@@ -11,9 +11,9 @@ An [MCP](https://modelcontextprotocol.io) server (stdio) for a multi-repo ("mono
 | Tool | Kind | Notes |
 |---|---|---|
 | `list_submodules` | read | `.gitmodules` + `git submodule status` |
-| `sync_status` | read | branch, dirty, ahead/behind upstream (no fetch), pointer drift |
+| `sync_status` | read | branch, dirty (content differs; a line-ending-only change is clean), changed-file count, untracked flag, ahead/behind upstream (no fetch), pointer drift |
 | `run_tests` | run | `project` (submodule path) + an optional simple `filter`; the command is fixed per runner |
-| `bump_pointer` | write | dry-run by default (returns the expected diff); `confirm=true` only runs `git add -- <path>` (never commit, fetch or push) |
+| `bump_pointer` | write | dry-run by default (returns a one-line diff, the number of commits moved, whether the pointer moves backwards and the newest 50 commits); `confirm=true` only runs `git add -- <path>` (never commit, fetch or push) |
 | `get_capacity` | read | reads and validates a `capacity.json` (schema v1, ajv) written by [llm-bench](https://github.com/havv-workspaces/llm-bench) and returns its `recommendations` |
 
 ## Security
@@ -22,9 +22,25 @@ An [MCP](https://modelcontextprotocol.io) server (stdio) for a multi-repo ("mono
 - `bump_pointer` only stages: without `confirm=true` it returns the planned diff and changes nothing; with `confirm=true` it runs `git add -- <path>` and nothing else.
 - `shell:false`; external commands go through an allowlist of command + subcommand + flags (it blocks `git -c`, `--exec`, `pnpm exec/dlx`, `push`, ...).
 - Every project path must stay inside the workspace root, also after resolving symlinks/junctions.
-- Test runs have a timeout and an output size cap.
+- Test runs have a timeout (the whole process tree is killed) and an output size cap.
 - On Windows `pnpm` runs through `cmd.exe /d /c pnpm.cmd` with strictly charset-checked arguments (a filter has no spaces or special characters).
 - The offline test suite uses temporary git repos and never touches a real repo. It checks that no code path can run `git push`, that commands outside the allowlist are rejected, that paths escaping the root and symlinks are refused, and that `bump_pointer` without `confirm` leaves `git status` unchanged.
+
+## Limits
+
+Responses stay small however large the repository is. If something was cut or timed out, the response says so in a `limits` field (clean responses carry no extra field).
+
+| Limit | Value |
+|---|---|
+| One response | 64 KiB; a longer one is shortened and `limits.truncated` is true. A list becomes `{ "items": [...], "limits": {...} }` |
+| Lists | at most 50 items, `limits.omitted` counts the rest |
+| One git call | 30 s, shortened to the time left in the tool call |
+| `sync_status` as a whole | 45 s; entries not started in time have `skipped: "deadline"`, a stuck repository has `timedOut: true` and is listed in `limits.timedOut` |
+| `sync_status` change count | `trackedChanges` is exact up to 256 KiB of listing, then `-1` ("more than counted") |
+| `bump_pointer` | `commits` counts `from..to`, `sample` holds the newest 50 |
+| `run_tests` | 10 minutes; the last 20,000 characters of output are returned (the verdict is at the end) |
+
+`dirty` means "content differs, or there are untracked files", the same rule `scripts/devctl.ps1` uses. `git status` alone also lists files that differ only by line endings (`core.autocrlf`) when it cannot refresh the index, which the server never lets it do. Optionally, `git config core.untrackedCache true` and `core.fsmonitor true` speed up very large working trees; the server never changes git configuration.
 
 ## Install and build
 

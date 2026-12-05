@@ -1,4 +1,6 @@
-import { spawn } from "node:child_process";
+import { spawnBounded, type RunOptions, type RunResult } from "./spawn.js";
+
+export type { RunOptions, RunResult };
 
 export class NotAllowedError extends Error {
   constructor(reason: string) {
@@ -151,20 +153,6 @@ export function assertAllowed(command: string, args: readonly string[]): void {
   }
 }
 
-export interface RunOptions {
-  cwd: string;
-  timeoutMs?: number;
-  maxOutputBytes?: number;
-}
-
-export interface RunResult {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-  timedOut: boolean;
-  truncated: boolean;
-}
-
 export type Runner = (command: string, args: string[], opts: RunOptions) => Promise<RunResult>;
 
 /** Validate against the allowlist, then spawn with shell:false. */
@@ -178,40 +166,5 @@ export const runAllowed: Runner = async (command, args, opts) => {
     file = process.env.ComSpec ?? "cmd.exe";
     argv = ["/d", "/c", "pnpm.cmd", ...args];
   }
-  const max = opts.maxOutputBytes ?? 1_000_000;
-  return new Promise<RunResult>((resolve, reject) => {
-    const child = spawn(file, argv, {
-      cwd: opts.cwd,
-      shell: false,
-      windowsHide: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" },
-    });
-    let stdout = "";
-    let stderr = "";
-    let truncated = false;
-    let timedOut = false;
-    const take = (cur: string, chunk: Buffer): string => {
-      if (cur.length >= max) {
-        truncated = true;
-        return cur;
-      }
-      const next = cur + chunk.toString("utf8");
-      if (next.length > max) truncated = true;
-      return next.slice(0, max);
-    };
-    child.stdout.on("data", (c: Buffer) => (stdout = take(stdout, c)));
-    child.stderr.on("data", (c: Buffer) => (stderr = take(stderr, c)));
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, opts.timeoutMs ?? 60_000);
-    child.on("error", (e) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ code, stdout, stderr, timedOut, truncated });
-    });
-  });
+  return spawnBounded(file, argv, opts, { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" });
 };

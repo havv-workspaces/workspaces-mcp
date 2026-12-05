@@ -11,9 +11,9 @@
 | Tool | Loại | Ghi chú |
 |---|---|---|
 | `list_submodules` | đọc | `.gitmodules` + `git submodule status` |
-| `sync_status` | đọc | branch, dirty, ahead/behind upstream (không fetch), lệch con trỏ |
+| `sync_status` | đọc | branch, dirty (nội dung khác; chỉ khác ký tự xuống dòng thì vẫn sạch), số file đổi, cờ file chưa theo dõi, ahead/behind upstream (không fetch), lệch con trỏ |
 | `run_tests` | chạy | `project` (đường dẫn submodule) + `filter` đơn giản tùy chọn; lệnh cố định theo runner |
-| `bump_pointer` | ghi | mặc định chỉ trả diff dự kiến; `confirm=true` chỉ chạy `git add -- <path>` (không commit, fetch hay push) |
+| `bump_pointer` | ghi | mặc định chỉ trả diff một dòng, số commit con trỏ dịch chuyển, con trỏ có lùi hay không và 50 commit mới nhất; `confirm=true` chỉ chạy `git add -- <path>` (không commit, fetch hay push) |
 | `get_capacity` | đọc | đọc và validate `capacity.json` (schema v1, ajv) do [llm-bench](https://github.com/havv-workspaces/llm-bench) ghi, trả `recommendations` |
 
 ## Bảo mật
@@ -22,9 +22,25 @@
 - `bump_pointer` chỉ stage: không có `confirm=true` thì chỉ trả diff dự kiến và không đổi gì; có `confirm=true` thì chạy `git add -- <path>` và không gì khác.
 - `shell:false`; lệnh ngoài đi qua allowlist theo lệnh + subcommand + cờ (chặn `git -c`, `--exec`, `pnpm exec/dlx`, `push`...).
 - Mọi đường dẫn dự án phải nằm trong root workspace, kể cả sau khi resolve symlink/junction.
-- Lượt chạy test có timeout và giới hạn dung lượng output.
+- Lượt chạy test có timeout (cả cây tiến trình bị dừng) và giới hạn dung lượng output.
 - Trên Windows `pnpm` chạy qua `cmd.exe /d /c pnpm.cmd` với tham số đã kiểm charset chặt (filter không chứa khoảng trắng hay ký tự đặc biệt).
 - Bộ test offline dùng repo git tạm, không chạm repo thật. Test kiểm tra: không đường nào chạy được `git push`, lệnh ngoài allowlist bị từ chối, đường dẫn thoát root và symlink bị từ chối, `bump_pointer` không `confirm` thì `git status` không đổi.
+
+## Giới hạn
+
+Phản hồi luôn nhỏ dù repo lớn đến đâu. Nếu có phần bị cắt hoặc quá giờ, phản hồi báo trong trường `limits` (phản hồi bình thường không có trường thêm).
+
+| Giới hạn | Giá trị |
+|---|---|
+| Một phản hồi | 64 KiB; dài hơn thì bị rút ngắn và `limits.truncated` là true. Danh sách thành `{ "items": [...], "limits": {...} }` |
+| Danh sách | tối đa 50 mục, `limits.omitted` đếm phần còn lại |
+| Một lệnh git | 30 giây, rút ngắn theo thời gian còn lại của lần gọi tool |
+| `sync_status` cả lần | 45 giây; mục chưa kịp chạy có `skipped: "deadline"`, repo bị kẹt có `timedOut: true` và nằm trong `limits.timedOut` |
+| Đếm thay đổi của `sync_status` | `trackedChanges` chính xác tới 256 KiB danh sách, quá đó là `-1` ("nhiều hơn đã đếm") |
+| `bump_pointer` | `commits` đếm `from..to`, `sample` giữ 50 commit mới nhất |
+| `run_tests` | 10 phút; trả 20.000 ký tự cuối của đầu ra (kết quả nằm ở cuối) |
+
+`dirty` nghĩa là "nội dung khác, hoặc có file chưa theo dõi", cùng quy tắc với `scripts/devctl.ps1`. Riêng `git status` còn liệt kê cả file chỉ khác ký tự xuống dòng (`core.autocrlf`) khi nó không làm mới được index, mà server không bao giờ để nó làm vậy. Tuỳ chọn: `git config core.untrackedCache true` và `core.fsmonitor true` giúp thư mục làm việc rất lớn nhanh hơn; server không bao giờ đổi cấu hình git.
 
 ## Cài đặt và build
 

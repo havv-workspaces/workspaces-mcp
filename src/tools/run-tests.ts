@@ -64,7 +64,7 @@ export async function runTests(ctx: ToolContext, input: RunTestsInput): Promise<
   const kind = detect(abs);
   if (!kind) throw new Error(`No test runner detected in ${rel} (looked for dotnet/go/pnpm/pytest markers)`);
   const { command, args } = build(kind, filter);
-  const r = await ctx.run(command, args, { cwd: abs, timeoutMs: TIMEOUT_MS, maxOutputBytes: 2_000_000 });
+  const r = await ctx.run(command, args, { cwd: abs, timeoutMs: TIMEOUT_MS, maxOutputBytes: 2_000_000, tail: true });
   const combined = `${r.stdout}${r.stderr ? `\n[stderr]\n${r.stderr}` : ""}`;
   return {
     ok: true,
