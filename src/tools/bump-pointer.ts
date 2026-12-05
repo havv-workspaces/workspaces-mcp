@@ -2,6 +2,10 @@ import path from "node:path";
 import type { ToolContext } from "../context.js";
 import { resolveInRoot } from "../paths.js";
 import { listSubmodules } from "./list-submodules.js";
+import { dirtyState } from "./sync-status.js";
+
+/** At most this many commits are listed in `sample`. */
+export const SAMPLE_COMMITS = 50;
 
 export interface BumpInput {
   path: string;
@@ -18,9 +22,17 @@ export interface BumpResult {
   to: string;
   changed: boolean;
   staged: boolean;
-  submoduleDirty: boolean;
+  /** Work tree has content changes or untracked files (same definition as sync_status); null when git could not tell. */
+  submoduleDirty: boolean | null;
   plannedCommand: string;
+  /** One-line summary of the pointer change (`git diff --submodule=short`). */
   diff: string;
+  /** Commits in from..to (how far the pointer moves forward); null when from is unknown or not in the submodule. */
+  commits: number | null;
+  /** The new commit is behind or beside the recorded one: some recorded commits are not reachable from it. */
+  rewind: boolean;
+  /** Newest commits of from..to as `<sha> <subject>` lines, at most SAMPLE_COMMITS (50). */
+  sample: string[];
 }
 
 /** Prepare (dry-run) or stage a submodule pointer bump in the root repo. Never commits or pushes. */
@@ -39,10 +51,25 @@ export async function bumpPointer(ctx: ToolContext, input: BumpInput): Promise<B
   const to = head.stdout.trim();
   const idx = await ctx.run("git", ["ls-files", "--stage", "--", rel], opts);
   const from = /^160000 ([0-9a-f]{40})/.exec(idx.stdout)?.[1] ?? null;
-  const dirty = await ctx.run("git", ["status", "--porcelain"], subOpts);
-  const diff = await ctx.run("git", ["diff", "--submodule=log", "--", rel], opts);
+  const dirty = await dirtyState(ctx, abs);
+  const diff = await ctx.run("git", ["diff", "--submodule=short", "--", rel], { ...opts, maxOutputBytes: 8 * 1024 });
 
   const changed = from !== to;
+  let commits: number | null = null;
+  let rewind = false;
+  let sample: string[] = [];
+  if (changed && from !== null) {
+    const fwd = await ctx.run("git", ["rev-list", "--count", `${from}..${to}`], subOpts);
+    const back = await ctx.run("git", ["rev-list", "--count", `${to}..${from}`], subOpts);
+    if (fwd.code === 0 && back.code === 0) {
+      commits = Number(fwd.stdout.trim());
+      rewind = Number(back.stdout.trim()) > 0;
+      if (commits > 0) {
+        const log = await ctx.run("git", ["log", "--oneline", `-n${SAMPLE_COMMITS}`, `${from}..${to}`], { ...subOpts, maxOutputBytes: 32 * 1024 });
+        if (log.code === 0) sample = log.stdout.split(/\r?\n/).filter((l) => l !== "").slice(0, SAMPLE_COMMITS);
+      }
+    }
+  }
   const confirm = input.confirm === true;
   let staged = false;
   if (confirm && changed) {
@@ -57,8 +84,11 @@ export async function bumpPointer(ctx: ToolContext, input: BumpInput): Promise<B
     to,
     changed,
     staged,
-    submoduleDirty: dirty.stdout.trim().length > 0,
+    submoduleDirty: dirty.dirty,
     plannedCommand: `git add -- ${rel}`,
-    diff: diff.stdout,
+    diff: diff.stdout.trim(),
+    commits,
+    rewind,
+    sample,
   };
 }

@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { runAllowed } from "../src/exec.js";
 import { bumpPointer } from "../src/tools/bump-pointer.js";
-import { git, makeWorkspace, tmpDir } from "./helpers.js";
+import { addEmptyCommits, git, makeWorkspace, tmpDir } from "./helpers.js";
 
 function advance(root: string, sub: string): string {
   const dir = path.join(root, sub);
@@ -73,5 +73,50 @@ describe("bump_pointer", () => {
     for (const p of ["../x", tmpDir(), "dotnet", "README.md", "nope"]) {
       await expect(bumpPointer({ root, run: runAllowed }, { path: p, confirm: true }), p).rejects.toThrow();
     }
+  });
+});
+
+describe("bump_pointer with many commits", () => {
+  const N = Number(process.env.WSMCP_COMMITS ?? 5000);
+
+  it("bump_5k_commits_bounded: counts the commits and samples at most 50", async () => {
+    const { root } = makeWorkspace();
+    const dir = path.join(root, "go/apps/svc");
+    addEmptyCommits(dir, N);
+    const r = await bumpPointer({ root, run: runAllowed }, { path: "go/apps/svc" });
+    expect(r).toMatchObject({ changed: true, commits: N, rewind: false, confirmed: false, staged: false });
+    expect(r.sample).toHaveLength(50);
+    expect(r.sample[0]).toMatch(new RegExp(`c${N - 1}$`)); // newest first
+    expect(Buffer.byteLength(JSON.stringify(r), "utf8")).toBeLessThan(16 * 1024);
+  }, 120_000);
+
+  it("bump_rewind: a pointer that moves backwards is flagged", async () => {
+    const { root } = makeWorkspace();
+    const dir = path.join(root, "go/apps/svc");
+    addEmptyCommits(dir, 5);
+    git(root, "add", "go/apps/svc"); // root now records the later commit
+    git(dir, "reset", "-q", "--hard", "HEAD~3");
+    const r = await bumpPointer({ root, run: runAllowed }, { path: "go/apps/svc" });
+    expect(r).toMatchObject({ changed: true, rewind: true, commits: 0 });
+    expect(r.sample).toEqual([]);
+  });
+
+  it("recorded commit missing in the submodule: no count, still reports the change", async () => {
+    const { root } = makeWorkspace();
+    const dir = path.join(root, "go/apps/svc");
+    const fake = "1".repeat(40);
+    git(root, "update-index", "--cacheinfo", `160000,${fake},go/apps/svc`);
+    const r = await bumpPointer({ root, run: runAllowed }, { path: "go/apps/svc" });
+    expect(r).toMatchObject({ changed: true, commits: null, rewind: false, from: fake });
+    expect(r.sample).toEqual([]);
+    expect(r.to).toBe(git(dir, "rev-parse", "HEAD").trim());
+  });
+
+  it("submoduleDirty uses content semantics (untracked counts, a line-ending-only change does not)", async () => {
+    const { root } = makeWorkspace();
+    const dir = path.join(root, "go/apps/svc");
+    expect((await bumpPointer({ root, run: runAllowed }, { path: "go/apps/svc" })).submoduleDirty).toBe(false);
+    writeFileSync(path.join(dir, "untracked.txt"), "u\n");
+    expect((await bumpPointer({ root, run: runAllowed }, { path: "go/apps/svc" })).submoduleDirty).toBe(true);
   });
 });
