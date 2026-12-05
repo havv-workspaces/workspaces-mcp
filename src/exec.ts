@@ -39,7 +39,7 @@ const GIT: Record<string, Rule> = {
     paths: true,
   },
   log: { flags: ["--oneline", "-1", /^-n\d+$/], valueFlags: { "--format": /^[%\w ]+$/ }, positionals: REF, maxPositionals: 1 },
-  "ls-files": { flags: ["--stage", "-s"], paths: true },
+  "ls-files": { flags: ["--stage", "-s", "-z"], paths: true },
   "ls-tree": { positionals: REF, maxPositionals: 1, paths: true },
   submodule: { exact: [["status"], ["status", "--recursive"]] },
 };

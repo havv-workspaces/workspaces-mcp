@@ -77,9 +77,10 @@ export async function readRecorded(ctx: ToolContext): Promise<RecordedSubmodule[
   const paths = entries.filter((_, i) => resolved[i] !== null).map((e) => e.path);
   const recorded = new Map<string, { sha: string; conflict: boolean }>();
   if (paths.length > 0) {
-    const r = await ctx.run("git", ["ls-files", "--stage", "--", ...paths], { cwd: ctx.root, timeoutMs: 30_000 });
+    // -z: NUL-separated and unquoted, so paths with non-ASCII characters or spaces are not octal-escaped
+    const r = await ctx.run("git", ["ls-files", "--stage", "-z", "--", ...paths], { cwd: ctx.root, timeoutMs: 30_000 });
     if (r.code !== 0) throw new Error(`git ls-files failed: ${r.stderr.trim()}`);
-    for (const line of r.stdout.split(/\r?\n/)) {
+    for (const line of r.stdout.split("\0")) {
       const m = /^160000 ([0-9a-f]{40}) (\d)\t(.+)$/.exec(line);
       if (!m) continue;
       const cur = recorded.get(m[3] as string);

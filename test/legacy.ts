@@ -37,6 +37,8 @@ export async function legacySyncStatus(ctx: ToolContext): Promise<SyncEntry[]> {
       ahead: null,
       behind: null,
       pointerDrift: s.state === "modified",
+      trackedChanges: null,
+      untracked: null,
     };
     if (s.state === "uninitialized") {
       out.push(base);

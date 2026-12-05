@@ -110,7 +110,12 @@ describe("concurrency and command count", () => {
 async function same(root: string): Promise<void> {
   const ctx = { root, run: runAllowed };
   expect(await listSubmodules(ctx)).toEqual(await legacyListSubmodules(ctx));
-  expect(await syncStatus(ctx)).toEqual(await legacySyncStatus(ctx));
+  // The legacy reference only knows the original fields; the new bounded fields (trackedChanges, untracked,
+  // timedOut, skipped) are covered by sync-status-large.test.ts.
+  const legacy = await legacySyncStatus(ctx);
+  const now = await syncStatus(ctx);
+  const strip = <T extends { trackedChanges?: unknown; untracked?: unknown }>({ trackedChanges: _t, untracked: _u, ...rest }: T) => rest;
+  expect(now.map(strip)).toEqual(legacy.map(strip));
 }
 
 describe("equivalence with the pre-optimization implementation", () => {
