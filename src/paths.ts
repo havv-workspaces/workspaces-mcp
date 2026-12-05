@@ -1,4 +1,4 @@
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
 export interface FindRootOptions {
@@ -45,14 +45,33 @@ export function resolveInRoot(root: string, input: string): string {
     throw new Error(`Path is outside the workspace root: ${input}`);
   }
   // realpath of the deepest existing ancestor (target may not exist yet).
+  // Climb only while NOTHING exists there, not even a link: existsSync follows links, so a dangling link would be
+  // skipped and its parent (inside the root) would vouch for it.
   let probe = abs;
-  while (!existsSync(probe)) {
+  while (!existsLexically(probe)) {
     const parent = path.dirname(probe);
     if (parent === probe) break;
     probe = parent;
   }
-  if (!isInside(realRoot, realpathSync(probe))) {
+  let real: string;
+  try {
+    real = realpathSync(probe);
+  } catch {
+    // A link that does not resolve cannot be proven to stay inside the root.
+    throw new Error(`Path is outside the workspace root (unresolvable link): ${input}`);
+  }
+  if (!isInside(realRoot, real)) {
     throw new Error(`Path is outside the workspace root (symlink): ${input}`);
   }
   return abs;
+}
+
+/** True when something exists at `p`, including a link that points nowhere (lstat does not follow links). */
+function existsLexically(p: string): boolean {
+  try {
+    lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
 }

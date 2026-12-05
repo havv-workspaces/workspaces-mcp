@@ -33,6 +33,15 @@ describe("resolveInRoot", () => {
     expect(() => resolveInRoot(root, "a\0b")).toThrow();
     expect(() => resolveInRoot(root, "")).toThrow();
   });
+  it("rejects a dangling link that points outside the root", () => {
+    const link = path.join(root, "dangling");
+    try {
+      symlinkSync(path.join(outside, "does-not-exist"), link);
+    } catch {
+      return; // creating a symlink needs a privilege some Windows accounts lack; the Rust test covers it on Unix
+    }
+    expect(() => resolveInRoot(root, "dangling")).toThrow(/outside/i);
+  });
   it("rejects symlink escaping root", () => {
     const link = path.join(root, "link");
     try {
