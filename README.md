@@ -65,6 +65,10 @@ Kiểm tra: `claude mcp list`. Hoặc `.mcp.json`:
 - Đường dẫn phải nằm trong root (kể cả sau khi resolve symlink/junction).
 - Trên Windows `pnpm` chạy qua `cmd.exe /d /c pnpm.cmd` với tham số đã kiểm charset chặt (filter không chứa khoảng trắng/ký tự đặc biệt).
 
+## Phát triển
+
+- Test tạo repo git tạm qua `tmpDir()` (`test/helpers.ts`); `test/setup.ts` tự xoá các thư mục `wsmcp-*` do chính lần chạy tạo và làm suite FAIL nếu còn sót. Không tạo thư mục tạm bằng `mkdtemp` trực tiếp trong test.
+
 ## Giấy phép
 
 Chỉ dùng cá nhân, bảo lưu mọi quyền (xem LICENSE).

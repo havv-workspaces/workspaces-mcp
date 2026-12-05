@@ -52,3 +52,7 @@ Trước: `git submodule status` (~1,2 s) + 4 lệnh git tuần tự mỗi submo
 | sync_status | 2763 | 135 | < ~800 |
 
 Hash SHA-1 của JSON trả về trước/sau giống hệt nhau (67263b7b, 5281c076).
+
+## Dọn thư mục tạm của test
+Nguyên nhân rò rỉ: `tmpDir()` tạo `wsmcp-*` bằng `mkdtemp` nhưng không bao giờ xoá (~40 thư mục mỗi lần chạy suite). Cách sửa: `tmpDir()` ghi nhớ từng thư mục; `test/setup.ts` (setupFiles) chạy `afterAll` cho mọi file test: xoá đúng danh sách đã ghi nhớ bằng `rm({recursive,force,maxRetries:5,retryDelay:100})`, rồi FAIL nếu còn thư mục tồn tại. Có thêm handler `process.on("exit")` dọn đồng bộ khi worker bị ngắt. Không bao giờ xoá theo mẫu tên.
+Kiểm chứng: đếm `wsmcp-*` trong %TEMP% trước/sau 2 lần chạy suite đầy đủ: chênh lệch 0 (trước khi sửa: +40 mỗi lần chạy).

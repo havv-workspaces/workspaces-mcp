@@ -1,11 +1,42 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+/** Temp dirs created by this test file; only these are ever removed (never a name-pattern sweep). */
+const created = new Set<string>();
+
 export function tmpDir(prefix = "wsmcp-"): string {
-  return realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
+  created.add(dir);
+  return dir;
 }
+
+const RM_OPTS = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
+
+/** Remove every dir made by tmpDir() in this file (retries for locked / read-only .git files on Windows). */
+export async function cleanupTmpDirs(): Promise<void> {
+  const dirs = [...created];
+  created.clear();
+  await Promise.all(dirs.map((d) => rm(d, RM_OPTS).catch(() => undefined)));
+}
+
+/** Dirs from tmpDir() that still exist (leak check). */
+export function leakedTmpDirs(): string[] {
+  return [...created].filter((d) => existsSync(d));
+}
+
+// Last-resort sync cleanup if the worker exits before afterAll ran (e.g. aborted run).
+process.on("exit", () => {
+  for (const d of created) {
+    try {
+      rmSync(d, RM_OPTS);
+    } catch {
+      /* best effort */
+    }
+  }
+});
 
 export function git(cwd: string, ...args: string[]): string {
   return execFileSync(
