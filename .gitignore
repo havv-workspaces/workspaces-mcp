@@ -7,7 +7,8 @@ coverage/
 .env.*
 !.env.example
 .gitnexus/
-docs/
+docs/handoff/
+docs/superpowers/
 # local Claude Code settings (never publish)
 .claude/
 # machine-local agent instructions
