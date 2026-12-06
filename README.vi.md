@@ -82,6 +82,28 @@ Kiểm tra bằng `claude mcp list`. Hoặc dùng `.mcp.json`:
 }
 ```
 
+## Server Rust (tuỳ chọn)
+
+Thư mục `rust/` chứa bản port sang Rust với đúng 5 tool, cùng tên, schema đầu vào và trường đầu ra. Không cần Node và dùng ít bộ nhớ hơn nhiều: đo trên workspace 14 submodule (1000 lần gọi `sync_status`) khoảng 5 MB lúc đầu và 9,5 MB lúc cuối, so với 72 MB và 183 MB của server Node. Tốc độ gần như như nhau vì thời gian nằm ở việc chạy `git`.
+
+Mỗi bản phát hành có các file sau (trang Releases):
+
+| File | Nền tảng |
+|---|---|
+| `workspaces-mcp-x86_64-pc-windows-msvc.exe` | Windows x64 |
+| `workspaces-mcp-x86_64-unknown-linux-musl` | Linux x64 (liên kết tĩnh, mọi bản phân phối, gồm Ubuntu) |
+| `workspaces-mcp-aarch64-apple-darwin` | macOS Apple silicon |
+| `workspaces-mcp-x86_64-apple-darwin` | macOS Intel |
+| `SHA256SUMS` | checksum của các file trên |
+
+Tải file đúng với máy bạn và đối chiếu với `SHA256SUMS` (`sha256sum -c --ignore-missing SHA256SUMS` trên Linux và macOS, `Get-FileHash <file>` trên Windows). File chưa được ký: Windows SmartScreen hoặc macOS Gatekeeper có thể cảnh báo ở lần chạy đầu. Trên Linux và macOS chạy `chmod +x` trước. Sau đó đăng ký như server Node:
+
+```
+claude mcp add workspaces -e WORKSPACES_ROOT=<đường-dẫn-workspace> -- <đường-dẫn>/workspaces-mcp-x86_64-unknown-linux-musl
+```
+
+Không có gì tự tải về lúc chạy. Muốn tự build: `cd rust && cargo build --release` (Rust stable). `pnpm test` còn chạy một test đối chiếu: khởi động cả hai server trên cùng một workspace tạm và yêu cầu trả lời giống nhau; test bị bỏ qua nếu chưa có `rust/target/release/workspaces-mcp`, và thất bại khi `CI=true`.
+
 ## Chưa kiểm chứng
 
 Bề mặt tool được phủ bằng bộ test offline, không phải bằng một MCP client thật.
@@ -89,8 +111,9 @@ Bề mặt tool được phủ bằng bộ test offline, không phải bằng m�
 - Chưa đăng ký và dùng thử trong phiên Claude Code thật.
 - `run_tests` mới được thử với runner giả; chưa chạy `dotnet`, `go`, `pnpm` hay `pytest` thật.
 - Đường `pnpm.cmd` qua `cmd.exe` trên Windows chưa thử thật.
-- Mới dùng trên Windows; macOS và Linux chưa thử.
-- Các workflow phát hành chưa chạy lần nào.
+- Mới dùng thật trên Windows. Bản Linux và macOS do CI build; test trên Linux lần đầu chạy ở lần push đầu tiên của `.github/workflows/ci.yml`, còn binary macOS chỉ được build chứ CI không chạy.
+- Server Rust cũng chưa được đăng ký trong phiên Claude Code thật.
+- Workflow phát hành chưa chạy lần nào; ma trận build Rust và bước checksum chưa được kiểm chứng cho tới lần phát hành đầu tiên.
 
 ## Phát triển
 
@@ -98,7 +121,7 @@ Test tạo repo git tạm qua `tmpDir()` (`test/helpers.ts`); `test/setup.ts` xo
 
 ## Phát hành
 
-`.github/workflows/version-bump.yml` nâng patch trên `dev` một lần cho mỗi chu kỳ phát hành; `.github/workflows/release.yml` mỗi ngày tạo GitHub Release nếu version trên `main` chưa có tag.
+`.github/workflows/version-bump.yml` nâng patch trên `dev` một lần cho mỗi chu kỳ phát hành; `.github/workflows/ci.yml` chạy test TypeScript và Rust trên Linux và Windows cho mỗi lần push vào `dev`; `.github/workflows/release.yml` chạy lại CI đó, build server Rust cho bốn nền tảng rồi mỗi ngày tạo GitHub Release (binary và `SHA256SUMS`) nếu version trên `main` chưa có tag. Trên repo private, các job macOS tính gấp mười lần vào số phút miễn phí và chỉ chạy khi có version mới.
 
 ## Giấy phép
 

@@ -82,6 +82,28 @@ Check with `claude mcp list`. Or in `.mcp.json`:
 }
 ```
 
+## Rust server (optional)
+
+`rust/` holds a Rust port with the same five tools, names, input schemas and output fields. It needs no Node and uses far less memory: measured on a 14-submodule workspace (1000 `sync_status` calls) about 5 MB at start and 9.5 MB at the end, against 72 MB and 183 MB for the Node server. Speed is about the same, because the time goes to running `git`.
+
+Each release has these files (Releases page):
+
+| File | Platform |
+|---|---|
+| `workspaces-mcp-x86_64-pc-windows-msvc.exe` | Windows x64 |
+| `workspaces-mcp-x86_64-unknown-linux-musl` | Linux x64 (static, any distribution, Ubuntu included) |
+| `workspaces-mcp-aarch64-apple-darwin` | macOS Apple silicon |
+| `workspaces-mcp-x86_64-apple-darwin` | macOS Intel |
+| `SHA256SUMS` | checksums of the files above |
+
+Download the one for your machine and check it against `SHA256SUMS` (`sha256sum -c --ignore-missing SHA256SUMS` on Linux and macOS, `Get-FileHash <file>` on Windows). The binaries are not signed: Windows SmartScreen or macOS Gatekeeper may warn on first run. On Linux and macOS run `chmod +x` first. Then register it like the Node server:
+
+```
+claude mcp add workspaces -e WORKSPACES_ROOT=<path-to-your-workspace> -- <path-to>/workspaces-mcp-x86_64-unknown-linux-musl
+```
+
+Nothing downloads anything for you at run time. To build it yourself: `cd rust && cargo build --release` (Rust stable). `pnpm test` also runs a parity test that starts both servers on the same temporary workspace and requires equal answers; it is skipped when `rust/target/release/workspaces-mcp` does not exist, and fails when `CI=true`.
+
 ## Not yet verified
 
 The tool surface is covered by an offline test suite, not by a real MCP client.
@@ -89,8 +111,9 @@ The tool surface is covered by an offline test suite, not by a real MCP client.
 - It has not been registered and used in a real Claude Code session yet.
 - `run_tests` is only exercised with a stub runner; it has not run real `dotnet`, `go`, `pnpm` or `pytest` runs.
 - The `pnpm.cmd` path through `cmd.exe` on Windows has not been tried for real.
-- Only Windows has been used; macOS and Linux are untested.
-- The release workflows have not run yet.
+- Only Windows has been used for real. Linux and macOS builds are produced by CI; the Linux tests run there for the first time on the first push of `.github/workflows/ci.yml`, and the macOS binaries are built but never run by CI.
+- The Rust server has not been registered in a real Claude Code session either.
+- The release workflow has not run yet; its Rust build matrix and checksum step are untested until the first release.
 
 ## Development
 
@@ -98,7 +121,7 @@ Tests create temporary git repos through `tmpDir()` (`test/helpers.ts`); `test/s
 
 ## Releases
 
-`.github/workflows/version-bump.yml` bumps the patch version on `dev` once per release cycle; `.github/workflows/release.yml` publishes a GitHub Release once a day when the version on `main` has no tag yet.
+`.github/workflows/version-bump.yml` bumps the patch version on `dev` once per release cycle; `.github/workflows/ci.yml` runs the TypeScript and Rust tests on Linux and Windows for every push to `dev`; `.github/workflows/release.yml` runs it again, builds the Rust server for four platforms and publishes a GitHub Release (binaries and `SHA256SUMS`) once a day when the version on `main` has no tag yet. On a private repository the macOS jobs count ten times against the free minutes, and they only run when a new version is released.
 
 ## License
 

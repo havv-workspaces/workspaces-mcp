@@ -1,0 +1,56 @@
+name: ci
+
+# TypeScript and Rust tests on Linux and Windows, including the parity test that makes both servers answer the same
+# requests. Runs on pushes to dev, on pull requests, and is reused by the release workflow before anything is published.
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      # CI=true makes the parity test fail (not skip) when the Rust binary is missing.
+      CI: "true"
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # The large-repository fixtures at a size that keeps CI minutes reasonable; run locally with the defaults
+      # (100000 untracked / 50000 modified files / 5000 commits) before a release.
+      WSMCP_UNTRACKED: "20000"
+      WSMCP_MODIFIED: "10000"
+      WSMCP_COMMITS: "2000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Rust toolchain (stable, preinstalled on the runner)
+        run: rustc --version && cargo --version
+      - name: Build the Rust server (release)
+        working-directory: rust
+        run: cargo build --release --locked
+      - name: Rust tests
+        working-directory: rust
+        run: cargo test --locked
+      - name: Install dependencies
+        run: |
+          corepack enable
+          pnpm install --ignore-workspace
+      - name: Type check
+        run: pnpm typecheck
+      - name: TypeScript tests (includes the parity test against the Rust binary)
+        run: pnpm test
