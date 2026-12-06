@@ -5,7 +5,7 @@ use rmcp::{
     handler::server::wrapper::Parameters,
     model::{CallToolResult, ContentBlock},
     schemars::{self, JsonSchema},
-    tool, tool_router,
+    tool, tool_handler, tool_router, ServerHandler,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -69,7 +69,7 @@ fn finish<T: serde::Serialize>(r: Result<T, String>, limits: Limits) -> CallTool
     }
 }
 
-#[tool_router(server_handler)]
+#[tool_router]
 impl WorkspacesServer {
     #[tool(description = "List submodules of the workspaces monorepo (path, url, branch, pinned sha, state). Read-only.")]
     pub async fn list_submodules(&self) -> CallToolResult {
@@ -98,3 +98,6 @@ impl WorkspacesServer {
         ok(get_capacity(self.capacity_file.as_deref()), Limits::new())
     }
 }
+
+#[tool_handler(name = "workspaces-mcp", version = "0.1.0")]
+impl ServerHandler for WorkspacesServer {}

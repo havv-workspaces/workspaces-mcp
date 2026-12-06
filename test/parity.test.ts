@@ -20,6 +20,7 @@ type Reply = { isError?: boolean; content: { type: string; text: string }[] };
 interface Server {
   call(name: string, args?: Record<string, unknown>): Promise<{ isError: boolean; json: any }>;
   tools(): Promise<any[]>;
+  info(): { name: string; version: string } | undefined;
   close(): Promise<void>;
 }
 
@@ -35,6 +36,7 @@ async function start(command: string, args: string[], env: Record<string, string
     async tools() {
       return (await client.listTools()).tools;
     },
+    info: () => client.getServerVersion(),
     close: () => client.close(),
   };
 }
@@ -54,6 +56,16 @@ async function same(s: { ts: Server; rs: Server }, name: string, args: Record<st
 }
 
 suite("TypeScript and Rust servers agree", () => {
+  it("announce the same server name and version", async () => {
+    const { root } = makeWorkspaceN(1);
+    const s = await both(root);
+    try {
+      expect(s.rs.info()).toMatchObject({ name: s.ts.info()!.name, version: s.ts.info()!.version });
+    } finally {
+      await s.close();
+    }
+  }, 60_000);
+
   it("advertise the same tools, descriptions and input constraints", async () => {
     const { root } = makeWorkspaceN(1);
     const s = await both(root);

@@ -3,7 +3,7 @@
 use super::list_submodules::{list_submodules, SubmoduleState};
 use super::sync_status::dirty_state;
 use super::Ctx;
-use crate::paths::resolve_in_root;
+use crate::paths::{rel_eq, rel_in_root, resolve_in_root};
 use crate::spawn::RunOptions;
 use serde::Serialize;
 
@@ -36,11 +36,15 @@ pub struct BumpResult {
 
 pub async fn bump_pointer(ctx: &Ctx, path: &str, confirm: bool) -> Result<BumpResult, String> {
     let abs = resolve_in_root(&ctx.root, path)?;
-    let rel = abs.strip_prefix(&ctx.root).map_err(|_| format!("Path is outside the workspace root: {path}"))?.to_string_lossy().replace('\\', "/");
+    let want = rel_in_root(&ctx.root, &abs).ok_or_else(|| format!("Path is outside the workspace root: {path}"))?;
     let subs = list_submodules(ctx).await?;
-    let sub = subs.iter().find(|s| s.path == rel).ok_or_else(|| format!("Not a submodule path: {path} (see list_submodules)"))?;
+    let sub = subs.iter().find(|s| rel_eq(&s.path, &want)).ok_or_else(|| format!("Not a submodule path: {path} (see list_submodules)"))?;
+    let rel = sub.path.clone();
     if sub.state == SubmoduleState::Uninitialized {
         return Err(format!("Submodule is not initialized: {rel}"));
+    }
+    if sub.state == SubmoduleState::Conflict {
+        return Err(format!("Submodule pointer has an unresolved merge conflict: {rel} (resolve it first)"));
     }
 
     let head = ctx.git(&abs, &["rev-parse", "HEAD"], 30_000).await?;

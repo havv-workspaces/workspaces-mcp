@@ -12,7 +12,9 @@ pub fn default_capacity_file() -> PathBuf {
     if let Some(p) = std::env::var_os("LLM_BENCH_CAPACITY").filter(|p| !p.is_empty()) {
         return PathBuf::from(p);
     }
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).unwrap_or_default();
+    // Same order as Node's os.homedir(): USERPROFILE on Windows (HOME may point elsewhere under Git Bash).
+    let (first, second) = if cfg!(windows) { ("USERPROFILE", "HOME") } else { ("HOME", "USERPROFILE") };
+    let home = std::env::var_os(first).filter(|h| !h.is_empty()).or_else(|| std::env::var_os(second).filter(|h| !h.is_empty())).unwrap_or_default();
     PathBuf::from(home).join(".llm-bench").join("capacity.json")
 }
 

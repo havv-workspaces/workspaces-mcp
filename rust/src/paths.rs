@@ -56,6 +56,25 @@ pub fn is_inside(root: &Path, target: &Path) -> bool {
     t == r || t.starts_with(&format!("{r}/"))
 }
 
+/// Path of `abs` below `root` with `/` separators, keeping the case of `abs`; None when `abs` is not inside `root`.
+/// Unlike `Path::strip_prefix` this honours the platform comparison of `is_inside` (case-insensitive on Windows).
+pub fn rel_in_root(root: &Path, abs: &Path) -> Option<String> {
+    if !is_inside(root, abs) {
+        return None;
+    }
+    let n = root.components().count();
+    Some(abs.components().skip(n).map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/"))
+}
+
+/// Two root-relative paths name the same entry (case-insensitive only on Windows, like `is_inside`).
+pub fn rel_eq(a: &str, b: &str) -> bool {
+    if cfg!(windows) {
+        a.to_lowercase() == b.to_lowercase()
+    } else {
+        a == b
+    }
+}
+
 /// Workspace root: `$WORKSPACES_ROOT`, else the nearest ancestor of `cwd` that contains `.gitmodules`.
 pub fn find_root(env_root: Option<&str>, cwd: &Path) -> Result<PathBuf, String> {
     if let Some(r) = env_root.filter(|r| !r.is_empty()) {
@@ -113,6 +132,22 @@ pub fn resolve_in_root(root: &Path, input: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rel_in_root_is_relative_and_ignores_case_only_on_windows() {
+        let root = if cfg!(windows) { PathBuf::from(r"D:\Workspaces") } else { PathBuf::from("/ws") };
+        let sep = if cfg!(windows) { r"\" } else { "/" };
+        let abs = PathBuf::from(format!("{}{sep}node{sep}apps{sep}x", root.display()));
+        assert_eq!(rel_in_root(&root, &abs).as_deref(), Some("node/apps/x"));
+        assert_eq!(rel_in_root(&root, &root).as_deref(), Some(""));
+        assert_eq!(rel_in_root(&root, &PathBuf::from(format!("{}-evil{sep}x", root.display()))), None);
+        if cfg!(windows) {
+            assert_eq!(rel_in_root(&root, Path::new(r"d:\workspaces\Node\x")).as_deref(), Some("Node/x"));
+            assert!(rel_eq("Node/X", "node/x"));
+        } else {
+            assert!(!rel_eq("Node/X", "node/x"));
+        }
+    }
 
     struct Fx {
         _base: tempfile::TempDir,

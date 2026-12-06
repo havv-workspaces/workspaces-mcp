@@ -1,7 +1,7 @@
 //! `run_tests`: run one project's tests with its detected runner (port of `src/tools/run-tests.ts`).
 use super::list_submodules::{list_submodules, SubmoduleState};
 use super::Ctx;
-use crate::paths::resolve_in_root;
+use crate::paths::{rel_eq, rel_in_root, resolve_in_root};
 use crate::spawn::RunOptions;
 use serde::Serialize;
 use std::path::Path;
@@ -107,9 +107,10 @@ pub async fn run_tests(ctx: &Ctx, project: &str, filter: Option<&str>) -> Result
         }
     }
     let abs = resolve_in_root(&ctx.root, project)?;
-    let rel = abs.strip_prefix(&ctx.root).map_err(|_| format!("Path is outside the workspace root: {project}"))?.to_string_lossy().replace('\\', "/");
+    let want = rel_in_root(&ctx.root, &abs).ok_or_else(|| format!("Path is outside the workspace root: {project}"))?;
     let subs = list_submodules(ctx).await?;
-    let sub = subs.iter().find(|s| s.path == rel).ok_or_else(|| format!("Unknown project: {project} (must be a submodule path; see list_submodules)"))?;
+    let sub = subs.iter().find(|s| rel_eq(&s.path, &want)).ok_or_else(|| format!("Unknown project: {project} (must be a submodule path; see list_submodules)"))?;
+    let rel = sub.path.clone();
     if sub.state == SubmoduleState::Uninitialized || !abs.exists() {
         return Err(format!("Project is not initialized: {rel}"));
     }
