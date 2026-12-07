@@ -86,6 +86,12 @@ Kiểm tra bằng `claude mcp list`. Hoặc dùng `.mcp.json`:
 
 Thư mục `rust/` chứa bản port sang Rust với đúng 5 tool, cùng tên, schema đầu vào và trường đầu ra. Không cần Node và dùng ít bộ nhớ hơn nhiều: đo trên workspace 14 submodule (1000 lần gọi `sync_status`) khoảng 5 MB lúc đầu và 9,5 MB lúc cuối, so với 72 MB và 183 MB của server Node. Tốc độ gần như như nhau vì thời gian nằm ở việc chạy `git`.
 
+Cách dùng Rust ở đây: bản port là cách triển khai thứ hai của cùng một server, không thay thế bản TypeScript. Nó dùng SDK `rmcp` chính thức qua stdio và được giữ khớp với server TypeScript bằng test, không bằng tay:
+
+- `test/fixtures/allowlist.json` là danh sách duy nhất các lệnh được phép và bị từ chối; test TypeScript và test Rust cùng đọc file này. Mẫu regex của Rust dùng lớp ký tự ASCII vì `\w` của Rust khớp cả Unicode còn của JavaScript thì không.
+- `test/parity.test.ts` khởi động cả hai server trên cùng một workspace tạm và đòi danh sách tool giống nhau, câu trả lời giống nhau, cùng tên và phiên bản server.
+- CI chạy test Rust và TypeScript trên Linux và Windows ở mọi lần push lên `dev`.
+
 Mỗi bản phát hành có các file sau (trang Releases):
 
 | File | Nền tảng |
@@ -108,11 +114,10 @@ Không có gì tự tải về lúc chạy. Muốn tự build: `cd rust && cargo
 
 Bề mặt tool được phủ bằng bộ test offline, không phải bằng một MCP client thật.
 
-- Chưa đăng ký và dùng thử trong phiên Claude Code thật.
+- Server Node chưa được đăng ký và dùng thử trong phiên Claude Code thật. Server Rust (bản release trên Windows) thì đã: qua `claude -p` với cấu hình MCP tạm, Claude gọi `list_submodules`, `bump_pointer` (chạy thử) và `get_capacity` và nhận câu trả lời đúng (`get_capacity` trả `NOT_FOUND` vì chưa có `capacity.json`, giống server Node). `sync_status` và `run_tests` chưa thử qua Claude.
 - `run_tests` mới được thử với runner giả; chưa chạy `dotnet`, `go`, `pnpm` hay `pytest` thật.
 - Đường `pnpm.cmd` qua `cmd.exe` trên Windows chưa thử thật.
 - Mới dùng thật trên Windows. Bản Linux và macOS do CI build; test trên Linux lần đầu chạy ở lần push đầu tiên của `.github/workflows/ci.yml`, còn binary macOS chỉ được build chứ CI không chạy.
-- Server Rust cũng chưa được đăng ký trong phiên Claude Code thật.
 - Workflow phát hành chưa chạy lần nào; ma trận build Rust và bước checksum chưa được kiểm chứng cho tới lần phát hành đầu tiên.
 
 ## Phát triển

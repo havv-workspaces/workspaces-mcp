@@ -86,6 +86,12 @@ Check with `claude mcp list`. Or in `.mcp.json`:
 
 `rust/` holds a Rust port with the same five tools, names, input schemas and output fields. It needs no Node and uses far less memory: measured on a 14-submodule workspace (1000 `sync_status` calls) about 5 MB at start and 9.5 MB at the end, against 72 MB and 183 MB for the Node server. Speed is about the same, because the time goes to running `git`.
 
+How Rust is used here: the port is a second implementation of the same server, not a replacement. It uses the official `rmcp` SDK over stdio and is kept in step with the TypeScript server by tests, not by hand:
+
+- `test/fixtures/allowlist.json` is the single list of allowed and refused commands; both the TypeScript and the Rust tests read it. The Rust patterns use ASCII character classes because `\w` in Rust matches Unicode and in JavaScript it does not.
+- `test/parity.test.ts` starts both servers on the same temporary workspace and requires equal tool lists, equal answers and the same server name and version.
+- CI runs the Rust and TypeScript tests on Linux and Windows for every push to `dev`.
+
 Each release has these files (Releases page):
 
 | File | Platform |
@@ -108,11 +114,10 @@ Nothing downloads anything for you at run time. To build it yourself: `cd rust &
 
 The tool surface is covered by an offline test suite, not by a real MCP client.
 
-- It has not been registered and used in a real Claude Code session yet.
+- The Node server has not been registered and used in a real Claude Code session yet. The Rust server (Windows release build) has: through `claude -p` with a temporary MCP config, Claude called `list_submodules`, `bump_pointer` (dry run) and `get_capacity` and got correct answers (`get_capacity` returned `NOT_FOUND` because no `capacity.json` existed, the same as the Node server). `sync_status` and `run_tests` were not tried through Claude.
 - `run_tests` is only exercised with a stub runner; it has not run real `dotnet`, `go`, `pnpm` or `pytest` runs.
 - The `pnpm.cmd` path through `cmd.exe` on Windows has not been tried for real.
 - Only Windows has been used for real. Linux and macOS builds are produced by CI; the Linux tests run there for the first time on the first push of `.github/workflows/ci.yml`, and the macOS binaries are built but never run by CI.
-- The Rust server has not been registered in a real Claude Code session either.
 - The release workflow has not run yet; its Rust build matrix and checksum step are untested until the first release.
 
 ## Development
