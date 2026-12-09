@@ -2,7 +2,7 @@
 
 [Tiếng Việt](README.vi.md) · MIT licensed · version 0.1.x (early)
 
-An [MCP](https://modelcontextprotocol.io) server (stdio) for a multi-repo ("monorepo of submodules") workflow: list submodules, check sync status, run a project's tests, prepare a submodule pointer bump, and read machine capacity. **No tool can run `git push`.** Design notes: [docs/design.md](docs/design.md).
+An [MCP](https://modelcontextprotocol.io) server (stdio) for a multi-repo ("monorepo of submodules") workflow: list submodules, check sync status, run a project's tests, and prepare a submodule pointer bump. **No tool can run `git push`.** Design notes: [docs/design.md](docs/design.md).
 
 > Not affiliated with or endorsed by Anthropic. Status: early (0.1.x), tested on Windows only. See [Not yet verified](#not-yet-verified).
 
@@ -14,7 +14,6 @@ An [MCP](https://modelcontextprotocol.io) server (stdio) for a multi-repo ("mono
 | `sync_status` | read | branch, dirty (content differs; a line-ending-only change is clean), changed-file count, untracked flag, ahead/behind upstream (no fetch), pointer drift |
 | `run_tests` | run | `project` (submodule path) + an optional simple `filter`; the command is fixed per runner |
 | `bump_pointer` | write | dry-run by default (returns a one-line diff, the number of commits moved, whether the pointer moves backwards and the newest 50 commits); `confirm=true` only runs `git add -- <path>` (never commit, fetch or push) |
-| `get_capacity` | read | reads and validates a `capacity.json` (schema v1, ajv) written by [llm-bench](https://github.com/havv-workspaces/llm-bench) and returns its `recommendations` |
 
 ## Security
 
@@ -58,7 +57,6 @@ The commands work on Windows, macOS and Linux (only the `pnpm.cmd` path is Windo
 ## Environment variables
 
 - `WORKSPACES_ROOT`: the workspace root. If unset, the server walks up from the current directory to a folder that has `.gitmodules`.
-- `LLM_BENCH_CAPACITY`: path of `capacity.json` (default `~/.llm-bench/capacity.json`).
 
 ## Register with Claude Code
 
@@ -84,7 +82,7 @@ Check with `claude mcp list`. Or in `.mcp.json`:
 
 ## Rust server (optional)
 
-`rust/` holds a Rust port with the same five tools, names, input schemas and output fields. It needs no Node and uses far less memory: measured on a 14-submodule workspace (1000 `sync_status` calls) about 5 MB at start and 9.5 MB at the end, against 72 MB and 183 MB for the Node server. Speed is about the same, because the time goes to running `git`.
+`rust/` holds a Rust port with the same four tools, names, input schemas and output fields. It needs no Node and uses far less memory: measured on a 14-submodule workspace (1000 `sync_status` calls) about 5 MB at start and 9.5 MB at the end, against 72 MB and 183 MB for the Node server. Speed is about the same, because the time goes to running `git`.
 
 How Rust is used here: the port is a second implementation of the same server, not a replacement. It uses the official `rmcp` SDK over stdio and is kept in step with the TypeScript server by tests, not by hand:
 
@@ -114,7 +112,7 @@ Nothing downloads anything for you at run time. To build it yourself: `cd rust &
 
 The tool surface is covered by an offline test suite, not by a real MCP client.
 
-- The Node server has not been registered and used in a real Claude Code session yet. The Rust server (Windows release build) has: through `claude -p` with a temporary MCP config, Claude called `list_submodules`, `bump_pointer` (dry run) and `get_capacity` and got correct answers (`get_capacity` returned `NOT_FOUND` because no `capacity.json` existed, the same as the Node server). `sync_status` and `run_tests` were not tried through Claude.
+- The Node server has not been registered and used in a real Claude Code session yet. The Rust server (Windows release build) has: through `claude -p` with a temporary MCP config, Claude called `list_submodules`, and `bump_pointer` (dry run) and got correct answers. `sync_status` and `run_tests` were not tried through Claude.
 - `run_tests` is only exercised with a stub runner; it has not run real `dotnet`, `go`, `pnpm` or `pytest` runs.
 - The `pnpm.cmd` path through `cmd.exe` on Windows has not been tried for real.
 - Only Windows has been used for real. Linux and macOS builds are produced by CI; the Linux tests run there for the first time on the first push of `.github/workflows/ci.yml`, and the macOS binaries are built but never run by CI.

@@ -2,7 +2,7 @@
 
 [English](README.md) · Giấy phép MIT · bản 0.1.x (giai đoạn đầu)
 
-[MCP](https://modelcontextprotocol.io) server (stdio) cho workflow nhiều repo ("monorepo gồm các submodule"): liệt kê submodule, xem trạng thái đồng bộ, chạy test từng dự án, chuẩn bị bump con trỏ submodule, đọc capacity máy. **Không có tool nào chạy được `git push`.** Thiết kế chi tiết: [docs/design.md](docs/design.md).
+[MCP](https://modelcontextprotocol.io) server (stdio) cho workflow nhiều repo ("monorepo gồm các submodule"): liệt kê submodule, xem trạng thái đồng bộ, chạy test từng dự án, chuẩn bị bump con trỏ submodule. **Không có tool nào chạy được `git push`.** Thiết kế chi tiết: [docs/design.md](docs/design.md).
 
 > Không liên kết với và không được Anthropic bảo trợ. Trạng thái: giai đoạn đầu (0.1.x), mới thử trên Windows. Xem [Chưa kiểm chứng](#chưa-kiểm-chứng).
 
@@ -14,7 +14,6 @@
 | `sync_status` | đọc | branch, dirty (nội dung khác; chỉ khác ký tự xuống dòng thì vẫn sạch), số file đổi, cờ file chưa theo dõi, ahead/behind upstream (không fetch), lệch con trỏ |
 | `run_tests` | chạy | `project` (đường dẫn submodule) + `filter` đơn giản tùy chọn; lệnh cố định theo runner |
 | `bump_pointer` | ghi | mặc định chỉ trả diff một dòng, số commit con trỏ dịch chuyển, con trỏ có lùi hay không và 50 commit mới nhất; `confirm=true` chỉ chạy `git add -- <path>` (không commit, fetch hay push) |
-| `get_capacity` | đọc | đọc và validate `capacity.json` (schema v1, ajv) do [llm-bench](https://github.com/havv-workspaces/llm-bench) ghi, trả `recommendations` |
 
 ## Bảo mật
 
@@ -58,7 +57,6 @@ Các lệnh chạy được trên Windows, macOS và Linux (chỉ đường `pnp
 ## Biến môi trường
 
 - `WORKSPACES_ROOT`: root workspace. Nếu thiếu, server dò ngược từ thư mục hiện tại tới thư mục có `.gitmodules`.
-- `LLM_BENCH_CAPACITY`: đường dẫn `capacity.json` (mặc định `~/.llm-bench/capacity.json`).
 
 ## Đăng ký với Claude Code
 
@@ -84,7 +82,7 @@ Kiểm tra bằng `claude mcp list`. Hoặc dùng `.mcp.json`:
 
 ## Server Rust (tuỳ chọn)
 
-Thư mục `rust/` chứa bản port sang Rust với đúng 5 tool, cùng tên, schema đầu vào và trường đầu ra. Không cần Node và dùng ít bộ nhớ hơn nhiều: đo trên workspace 14 submodule (1000 lần gọi `sync_status`) khoảng 5 MB lúc đầu và 9,5 MB lúc cuối, so với 72 MB và 183 MB của server Node. Tốc độ gần như như nhau vì thời gian nằm ở việc chạy `git`.
+Thư mục `rust/` chứa bản port sang Rust với đúng 4 tool, cùng tên, schema đầu vào và trường đầu ra. Không cần Node và dùng ít bộ nhớ hơn nhiều: đo trên workspace 14 submodule (1000 lần gọi `sync_status`) khoảng 5 MB lúc đầu và 9,5 MB lúc cuối, so với 72 MB và 183 MB của server Node. Tốc độ gần như như nhau vì thời gian nằm ở việc chạy `git`.
 
 Cách dùng Rust ở đây: bản port là cách triển khai thứ hai của cùng một server, không thay thế bản TypeScript. Nó dùng SDK `rmcp` chính thức qua stdio và được giữ khớp với server TypeScript bằng test, không bằng tay:
 
@@ -114,7 +112,7 @@ Không có gì tự tải về lúc chạy. Muốn tự build: `cd rust && cargo
 
 Bề mặt tool được phủ bằng bộ test offline, không phải bằng một MCP client thật.
 
-- Server Node chưa được đăng ký và dùng thử trong phiên Claude Code thật. Server Rust (bản release trên Windows) thì đã: qua `claude -p` với cấu hình MCP tạm, Claude gọi `list_submodules`, `bump_pointer` (chạy thử) và `get_capacity` và nhận câu trả lời đúng (`get_capacity` trả `NOT_FOUND` vì chưa có `capacity.json`, giống server Node). `sync_status` và `run_tests` chưa thử qua Claude.
+- Server Node chưa được đăng ký và dùng thử trong phiên Claude Code thật. Server Rust (bản release trên Windows) thì đã: qua `claude -p` với cấu hình MCP tạm, Claude gọi `list_submodules` và `bump_pointer` (chạy thử) và nhận câu trả lời đúng. `sync_status` và `run_tests` chưa thử qua Claude.
 - `run_tests` mới được thử với runner giả; chưa chạy `dotnet`, `go`, `pnpm` hay `pytest` thật.
 - Đường `pnpm.cmd` qua `cmd.exe` trên Windows chưa thử thật.
 - Mới dùng thật trên Windows. Bản Linux và macOS do CI build; test trên Linux lần đầu chạy ở lần push đầu tiên của `.github/workflows/ci.yml`, còn binary macOS chỉ được build chứ CI không chạy.

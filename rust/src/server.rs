@@ -1,6 +1,6 @@
-//! MCP server: registers the five tools with the same names, descriptions and input schemas as `src/server.ts`.
+//! MCP server: registers the four tools with the same names, descriptions and input schemas as `src/server.ts`.
 use crate::limits::{fit_response, Limits};
-use crate::tools::{bump_pointer::bump_pointer, get_capacity::get_capacity, list_submodules::list_submodules, run_tests::run_tests, sync_status::sync_status, sync_status::SyncOptions, Ctx};
+use crate::tools::{bump_pointer::bump_pointer, list_submodules::list_submodules, run_tests::run_tests, sync_status::sync_status, sync_status::SyncOptions, Ctx};
 use rmcp::{
     handler::server::wrapper::Parameters,
     model::{CallToolResult, ContentBlock},
@@ -9,10 +9,9 @@ use rmcp::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::path::PathBuf;
 use std::sync::Arc;
 
-pub const TOOL_NAMES: [&str; 5] = ["list_submodules", "sync_status", "run_tests", "bump_pointer", "get_capacity"];
+pub const TOOL_NAMES: [&str; 4] = ["list_submodules", "sync_status", "run_tests", "bump_pointer"];
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct RunTestsParams {
@@ -36,16 +35,11 @@ pub struct BumpParams {
 #[derive(Clone)]
 pub struct WorkspacesServer {
     ctx: Arc<Ctx>,
-    capacity_file: Option<PathBuf>,
 }
 
 impl WorkspacesServer {
     pub fn new(ctx: Ctx) -> Self {
-        Self { ctx: Arc::new(ctx), capacity_file: None }
-    }
-    pub fn with_capacity_file(mut self, file: impl Into<PathBuf>) -> Self {
-        self.capacity_file = Some(file.into());
-        self
+        Self { ctx: Arc::new(ctx) }
     }
 }
 
@@ -91,11 +85,6 @@ impl WorkspacesServer {
     #[tool(description = "Show the planned submodule pointer bump in the root repo (default). With confirm=true only runs `git add -- <path>`; never commits, fetches or pushes.")]
     pub async fn bump_pointer(&self, Parameters(p): Parameters<BumpParams>) -> CallToolResult {
         finish(bump_pointer(&self.ctx, &p.path, p.confirm == Some(true)).await, Limits::new())
-    }
-
-    #[tool(description = "Read and validate this machine's llm-bench capacity.json (schema v1) and return recommendations (parallelAgents.safe/max, models). Read-only.")]
-    pub async fn get_capacity(&self) -> CallToolResult {
-        ok(get_capacity(self.capacity_file.as_deref()), Limits::new())
     }
 }
 

@@ -132,30 +132,6 @@ suite("TypeScript and Rust servers agree", () => {
     }
   }, 120_000);
 
-  it("get_capacity: same verdict on valid, invalid and missing files", async () => {
-    const { root } = makeWorkspaceN(1);
-    const dir = path.join(import.meta.dirname, "fixtures", "capacity");
-    const files = ["valid-full.json", "valid-no-gpu.json", ...["invalid"].flatMap(() => ["bad-version.json"].filter((f) => existsSync(path.join(dir, "invalid", f))).map((f) => path.join("invalid", f)))];
-    for (const f of files) {
-      const s = await both(root, { LLM_BENCH_CAPACITY: path.join(dir, f) });
-      try {
-        const [a, b] = await Promise.all([s.ts.call("get_capacity"), s.rs.call("get_capacity")]);
-        expect({ f, ok: b.json.ok, code: b.json.error?.code }).toEqual({ f, ok: a.json.ok, code: a.json.error?.code });
-        if (a.json.ok) expect(b.json).toEqual(a.json);
-      } finally {
-        await s.close();
-      }
-    }
-    const s = await both(root, { LLM_BENCH_CAPACITY: path.join(dir, "does-not-exist.json") });
-    try {
-      const [a, b] = await Promise.all([s.ts.call("get_capacity"), s.rs.call("get_capacity")]);
-      expect(b.json).toEqual(a.json);
-      expect(b.json.error.code).toBe("NOT_FOUND");
-    } finally {
-      await s.close();
-    }
-  }, 120_000);
-
   it("bump_pointer confirm=true only stages: the Rust server leaves HEAD alone and stages the pointer", async () => {
     const { root, subs } = makeWorkspaceN(1);
     const sub = path.join(root, subs[0]!);

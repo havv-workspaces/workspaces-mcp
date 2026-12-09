@@ -2,7 +2,6 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ToolContext } from "./context.js";
 import { bumpPointer } from "./tools/bump-pointer.js";
-import { getCapacity } from "./tools/get-capacity.js";
 import { listSubmodules } from "./tools/list-submodules.js";
 import { runTests } from "./tools/run-tests.js";
 import { syncStatus } from "./tools/sync-status.js";
@@ -25,9 +24,9 @@ const guard = async (ctx: ToolContext, fn: (c: ToolContext) => Promise<unknown>)
   }
 };
 
-export const TOOL_NAMES = ["list_submodules", "sync_status", "run_tests", "bump_pointer", "get_capacity"] as const;
+export const TOOL_NAMES = ["list_submodules", "sync_status", "run_tests", "bump_pointer"] as const;
 
-export function createServer(ctx: ToolContext, opts: { capacityFile?: string } = {}): McpServer {
+export function createServer(ctx: ToolContext): McpServer {
   const server = new McpServer({ name: "workspaces-mcp", version: VERSION });
 
   server.registerTool(
@@ -58,12 +57,6 @@ export function createServer(ctx: ToolContext, opts: { capacityFile?: string } =
       inputSchema: { path: z.string().min(1), confirm: z.boolean().optional() },
     },
     ({ path, confirm }) => guard(ctx, (c) => bumpPointer(c, { path, confirm })),
-  );
-
-  server.registerTool(
-    "get_capacity",
-    { description: "Read and validate this machine's llm-bench capacity.json (schema v1) and return recommendations (parallelAgents.safe/max, models). Read-only." },
-    () => guard(ctx, () => getCapacity(opts.capacityFile ? { file: opts.capacityFile } : {})),
   );
 
   return server;

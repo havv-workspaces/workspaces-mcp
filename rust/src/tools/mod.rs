@@ -1,4 +1,4 @@
-//! The five tools. Each takes a [`Ctx`] (workspace root + how to run commands) and returns plain data.
+//! The four tools. Each takes a [`Ctx`] (workspace root + how to run commands) and returns plain data.
 use crate::exec::run_allowed;
 use crate::spawn::{RunOptions, RunResult};
 use std::future::Future;
@@ -7,7 +7,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 pub mod bump_pointer;
-pub mod get_capacity;
 pub mod list_submodules;
 pub mod run_tests;
 pub mod sync_status;
