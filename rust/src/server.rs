@@ -88,5 +88,5 @@ impl WorkspacesServer {
     }
 }
 
-#[tool_handler(name = "workspaces-mcp", version = "0.1.0")]
+#[tool_handler(name = "workspaces-mcp", version = "0.2.0")]
 impl ServerHandler for WorkspacesServer {}
